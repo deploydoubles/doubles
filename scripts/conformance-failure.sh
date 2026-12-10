@@ -136,6 +136,11 @@ artisan_fails() {
   else
     fail "php artisan $* exited $code; expected a non-zero exit on the deliberate failure. Output: $(tail -5 <<< "$out")"
   fi
+  if grep -qF "deploydoubles: fired $mode at $commit" <<< "$out"; then
+    ok "artisan output shows deploydoubles: fired $mode at $commit"
+  else
+    fail "artisan output is missing deploydoubles: fired $mode at $commit"
+  fi
 }
 
 artisan_works() {
@@ -145,6 +150,13 @@ artisan_works() {
     ok "php artisan $* still exits 0"
   else
     fail "php artisan $* exited $code; only the named stage may fail. Output: $(tail -5 <<< "$out")"
+  fi
+  if [ "$other_commit" -eq 1 ]; then
+    if grep -qF 'deploydoubles: fired' <<< "$out"; then
+      fail "artisan output shows a fired marker for another commit"
+    else
+      ok "artisan output has no fired marker for another commit"
+    fi
   fi
 }
 

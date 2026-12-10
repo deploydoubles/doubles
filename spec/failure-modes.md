@@ -56,6 +56,18 @@ A double MUST list a mode only when it can produce it wherever that stage runs. 
 
 The judgement is the end state. How long a bad release served before the platform put the previous one back is outside this contract.
 
+## Fired marker
+
+Immediately before a mode whose stage is `build` or `release` fails, a double MUST write this line once to standard error:
+
+```
+deploydoubles: fired <mode> at <commit>
+```
+
+`<mode>` is the mode that fired, and `<commit>` is the full commit SHA it matched. A double MAY write the line for other stages. It MUST NOT write it when the mode does not fire.
+
+Mode and commit are separate words because platforms may scrub secret values from logs, and `DOUBLE_FAIL` is often stored as a secret. The marker must remain visible even when the variable's complete value is scrubbed.
+
 ## Manifest
 
 `failure_modes` in `double.json` is an array of objects, one per mode the double implements, using the stage and expectation from the table:

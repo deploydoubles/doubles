@@ -44,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
             Event::listen(CommandStarting::class, function (CommandStarting $event): void {
                 foreach (['build' => 'package:discover', 'migrate' => 'migrate'] as $mode => $command) {
                     if ($event->command === $command && DoubleFailure::is($mode)) {
+                        $commit = DoubleFailure::commit();
+                        fwrite(STDERR, "deploydoubles: fired {$mode} at {$commit}\n");
                         throw new RuntimeException("Deliberate failure: DOUBLE_FAIL={$mode} stops `php artisan {$command}`.");
                     }
                 }

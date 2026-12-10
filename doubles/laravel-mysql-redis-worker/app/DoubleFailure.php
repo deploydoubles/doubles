@@ -12,6 +12,11 @@ use DeployDoubles\Checks\CommitResolver;
  */
 final class DoubleFailure
 {
+    public static function commit(): ?string
+    {
+        return (new CommitResolver(base_path()))->resolve();
+    }
+
     public static function is(string $mode): bool
     {
         $value = config('double.fail');
