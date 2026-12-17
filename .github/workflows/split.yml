@@ -48,7 +48,8 @@ jobs:
             echo '{"prefix":"spec","repo":"spec","kind":"spec"}'
             echo '{"prefix":"checks/php","repo":"checks-php","kind":"library"}'
             echo '{"prefix":"checks/node","repo":"checks-node","kind":"library"}'
-            for manifest in doubles/*/double.json; do
+            for manifest in doubles/*/double.json doubles/*/doubles.json; do
+              [ -f "$manifest" ] || continue
               id=$(basename "$(dirname "$manifest")")
               echo "{\"prefix\":\"doubles/$id\",\"repo\":\"$id\",\"kind\":\"double\"}"
             done

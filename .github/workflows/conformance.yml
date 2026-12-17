@@ -32,6 +32,9 @@ jobs:
           npx --yes ajv-cli@5 validate -s spec/schema/report-v0.1.json -d "spec/examples/report-*.json" --spec=draft2020
           npx --yes ajv-cli@5 validate -s spec/schema/manifest-v0.1.json -d "spec/examples/double-*.json" --spec=draft2020
           npx --yes ajv-cli@5 validate -s spec/schema/manifest-v0.1.json -d "doubles/*/double.json" --spec=draft2020
+          npx --yes ajv-cli@5 validate -s spec/schema/manifest-v0.1.json -d "doubles/*/*/double.json" --spec=draft2020
+          npx --yes ajv-cli@5 validate -s spec/schema/repository-v0.1.json -d "spec/examples/repository-*.json" --spec=draft2020
+          npx --yes ajv-cli@5 validate -s spec/schema/repository-v0.1.json -d "doubles/*/doubles.json" --spec=draft2020
       - name: catalog.json is generated, never hand-edited
         run: scripts/build-catalog --check
 
@@ -96,7 +99,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          all=$(for manifest in doubles/*/double.json; do basename "$(dirname "$manifest")"; done | sort)
+          all=$(for manifest in doubles/*/double.json doubles/*/*/double.json; do
+            [ -f "$manifest" ] || continue
+            directory="${manifest#doubles/}"
+            echo "${directory%/double.json}"
+          done | sort)
           if [ -z "${BASE:-}" ]; then
             selected="$all"
           else
@@ -104,7 +111,18 @@ jobs:
             if echo "$files" | grep -qE '^(checks|verifier|spec|scripts)/|^\.github/workflows/conformance\.yml$'; then
               selected="$all"
             else
-              selected=$(echo "$files" | sed -nE 's#^doubles/([^/]+)/.*#\1#p' | sort -u | grep -Fx -f <(echo "$all") || true)
+              selected=$(for double in $all; do
+                for file in $files; do
+                  case "$file" in
+                    doubles/"$double"/*) echo "$double"; break ;;
+                  esac
+                  # A repository-root file belongs to every app in that repository.
+                  if [[ "$double" == */* && "$file" == doubles/"${double%%/*}"/* ]]; then
+                    relative="${file#doubles/${double%%/*}/}"
+                    if [[ "$relative" != */* ]]; then echo "$double"; break; fi
+                  fi
+                done
+              done | sort -u)
             fi
           fi
           echo "doubles=$(echo "$selected" | jq -R . | jq -cs 'map(select(length > 0))')" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploydoubles.dev/schema/repository-v0.1.json",
+  "title": "Deploy Doubles repository manifest (doubles.json) v0.1",
+  "description": "The apps in a reference repository. Platforms must not read this file to configure an app.",
+  "type": "object",
+  "required": ["spec_version", "id", "description", "apps"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec_version": { "const": "0.1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "apps": {
+      "description": "Ordered top-level app directories, each containing its own complete double.json. Paths and commands in that manifest are relative to its directory.",
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$", "maxLength": 200 }
+    }
+  }
+}

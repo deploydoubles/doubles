@@ -101,6 +101,145 @@
     },
     {
       "spec_version": "0.1",
+      "id": "monorepo-php-node",
+      "description": "Two independent apps in one repository: plain PHP with MySQL and cron, and Next.js with Postgres and an in-process timer.",
+      "apps": [
+        {
+          "spec_version": "0.1",
+          "id": "monorepo-php-node-api",
+          "description": "The api app in monorepo-php-node: plain PHP without a framework, with MySQL and one cron job; no queue.",
+          "framework": {
+            "name": "none",
+            "version": "*"
+          },
+          "runtime": {
+            "name": "php",
+            "version": ">=8.3"
+          },
+          "services": {
+            "database": "mysql"
+          },
+          "processes": {
+            "web": {
+              "command": "php -S 0.0.0.0:8080 -t public public/index.php"
+            },
+            "scheduler": {
+              "command": "php vendor/bin/deploy-report-run"
+            }
+          },
+          "env": {
+            "required": [
+              "APP_ENV"
+            ]
+          },
+          "build": [
+            "composer install --no-dev --optimize-autoloader"
+          ],
+          "release": [],
+          "persistent_paths": [
+            "storage"
+          ],
+          "expects": {
+            "inside": [
+              "database",
+              "scheduler",
+              "scheduler.release",
+              "storage",
+              "env"
+            ],
+            "outside": [
+              "reachability",
+              "tls",
+              "https_redirect",
+              "release",
+              "run_id",
+              "downtime",
+              "rollback",
+              "persistence",
+              "detection"
+            ]
+          },
+          "failure_modes": [],
+          "directory": "api"
+        },
+        {
+          "spec_version": "0.1",
+          "id": "monorepo-php-node-web",
+          "description": "The web app in monorepo-php-node: Next.js (App Router) with Postgres; checks run in-process on a timer started from instrumentation.ts.",
+          "framework": {
+            "name": "next",
+            "version": "^16.3"
+          },
+          "runtime": {
+            "name": "node",
+            "version": ">=24"
+          },
+          "services": {
+            "database": "postgres"
+          },
+          "processes": {
+            "web": {
+              "command": "npm start"
+            }
+          },
+          "env": {
+            "required": [
+              "NODE_ENV"
+            ]
+          },
+          "build": [
+            "npm ci",
+            "npm run build"
+          ],
+          "release": [],
+          "persistent_paths": [
+            "storage"
+          ],
+          "expects": {
+            "inside": [
+              "database",
+              "scheduler",
+              "scheduler.release",
+              "storage",
+              "env"
+            ],
+            "outside": [
+              "reachability",
+              "tls",
+              "https_redirect",
+              "release",
+              "run_id",
+              "downtime",
+              "rollback",
+              "persistence",
+              "detection"
+            ]
+          },
+          "failure_modes": [
+            {
+              "id": "boot",
+              "stage": "start",
+              "expect": "rejected"
+            },
+            {
+              "id": "500",
+              "stage": "request",
+              "expect": "rejected"
+            },
+            {
+              "id": "slow-boot",
+              "stage": "start",
+              "expect": "accepted"
+            }
+          ],
+          "directory": "web"
+        }
+      ],
+      "repository": "https://github.com/deploydoubles/monorepo-php-node",
+      "broken": false
+    },
+    {
+      "spec_version": "0.1",
       "id": "nextjs-postgres",
       "description": "Next.js (App Router) with Postgres; checks run in-process on a timer started from instrumentation.ts.",
       "framework": {

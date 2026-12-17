@@ -14,6 +14,8 @@ const ORG_REPOSITORY = 'https://github.com/deploydoubles/';
 /** The manifest schema's name pattern (spec/schema/manifest-v0.1.json, `component.name`). */
 const NAME = /^[a-z0-9-]{1,64}$/;
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** A repository app is one segment, using persistent_paths' segment rules. */
+const DIRECTORY = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,199}$/;
 const DESCRIPTION_MAX = 200;
 
 export interface ListedDouble {
@@ -25,6 +27,7 @@ export interface ListedDouble {
   runtime: string | null;
   services: Record<string, string>;
   processes: string[];
+  directory?: string;
 }
 
 export interface ListResult {
@@ -53,7 +56,33 @@ export async function loadCatalog(source: string, fetchImpl: Fetch = globalThis.
   const entries = (data as { doubles?: unknown } | null)?.doubles;
   if (!Array.isArray(entries)) throw new CatalogError('the catalog has no "doubles" list');
 
-  return entries.map(toListed).filter((entry): entry is ListedDouble => entry !== null);
+  return entries.flatMap(expandEntry);
+}
+
+/** Repository apps inherit the trusted mirror and broken flag; needs come from each app. */
+function expandEntry(entry: unknown): ListedDouble[] {
+  if (entry === null || typeof entry !== 'object') return [];
+  const e = entry as Record<string, unknown>;
+  if (!('apps' in e)) {
+    const listed = toListed(entry);
+    return listed ? [listed] : [];
+  }
+  if (typeof e.id !== 'string' || e.id.length > 64 || !ID.test(e.id) || e.repository !== ORG_REPOSITORY + e.id) return [];
+  if (!Array.isArray(e.apps)) return [];
+  const directories = new Set<string>();
+  const result: ListedDouble[] = [];
+  for (const app of e.apps) {
+    if (app === null || typeof app !== 'object') continue;
+    const a = app as Record<string, unknown>;
+    if (typeof a.id !== 'string') continue;
+    if (typeof a.directory !== 'string' || !DIRECTORY.test(a.directory)) continue;
+    if (directories.has(a.directory)) return [];
+    directories.add(a.directory);
+    // Reuse manifest field validation, without accepting app-supplied repository or broken values.
+    const listed = toListed({ ...a, repository: ORG_REPOSITORY + a.id, broken: e.broken });
+    if (listed) result.push({ ...listed, id: `${e.id}/${a.directory}`, repository: ORG_REPOSITORY + e.id, directory: a.directory });
+  }
+  return result;
 }
 
 async function fetchCatalog(source: string, fetchImpl: Fetch): Promise<string> {

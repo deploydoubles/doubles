@@ -36,6 +36,9 @@ describe('list', () => {
 
   it('reads the catalog this repository generates', async () => {
     expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['postgres', 'worker'] }))).toEqual(['symfony-postgres-worker']);
+    expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['mysql'] }))).toEqual(['laravel-mysql-redis-worker', 'monorepo-php-node/api', 'php-mysql']);
+    expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['next'] }))).toEqual(['monorepo-php-node/web', 'nextjs-postgres']);
+    expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['mysql', 'node'] }))).toEqual([]);
   });
 
   it('fetches a catalog from a URL', async () => {
@@ -115,6 +118,56 @@ describe('list on a hostile catalog', () => {
     expect(ids(await listDoubles({ catalog: HOSTILE, needs: ['postgres'] }))).toEqual([]);
     expect(ids(await listDoubles({ catalog: HOSTILE, needs: ['worker'] }))).toEqual([]);
     expect(ids(await listDoubles({ catalog: HOSTILE, needs: ['redis', 'scheduler'] }))).toEqual(['hostile-but-ours']);
+  });
+});
+
+describe('repository apps', () => {
+  const app = (id: string, directory: unknown, services: Record<string, string>) => ({
+    id, directory, description: 'An app', services, runtime: { name: 'node' }, processes: { web: { command: 'npm start' } },
+  });
+  const repository = (apps: unknown[], extra = {}) => ({
+    id: 'monorepo', repository: 'https://github.com/deploydoubles/monorepo', broken: true, apps, ...extra,
+  });
+  const read = async (entries: unknown[], needs: string[] = []) => listDoubles({ needs }, async () => new Response(JSON.stringify({ doubles: entries })));
+
+  it('preserves app order and uses the repository mirror, directory and broken flag', async () => {
+    const result = await read([repository([
+      { ...app('web-app', 'web', { database: 'postgres' }), repository: 'https://attacker.example', broken: false },
+      app('api-app', 'api', { database: 'mysql' }),
+    ])]);
+    expect(ids(result)).toEqual(['monorepo/web', 'monorepo/api']);
+    expect(result.doubles.map(({ repository, directory, broken }) => ({ repository, directory, broken }))).toEqual([
+      { repository: 'https://github.com/deploydoubles/monorepo', directory: 'web', broken: true },
+      { repository: 'https://github.com/deploydoubles/monorepo', directory: 'api', broken: true },
+    ]);
+    expect(listToHuman(result)).toContain('monorepo/web');
+    expect(listToHuman(result)).not.toContain('attacker');
+  });
+
+  it('filters using each app, without combining needs across apps or taking them from the root', async () => {
+    const entry = repository([app('api-app', 'api', { database: 'mysql' }), app('web-app', 'web', { database: 'postgres' })], { services: { cache: 'redis' } });
+    expect(ids(await read([entry], ['postgres']))).toEqual(['monorepo/web']);
+    expect(ids(await read([entry], ['postgres', 'mysql']))).toEqual([]);
+    expect(ids(await read([entry], ['redis']))).toEqual([]);
+  });
+
+  it('rejects foreign mirrors, ambiguous directories and malformed app lists', async () => {
+    const apps = [app('api-app', 'api', {}), app('web-app', 'web', {})];
+    expect(ids(await read([repository(apps, { repository: 'https://github.com/attacker/monorepo' })]))).toEqual([]);
+    expect(ids(await read([repository([apps[0], apps[0]])]))).toEqual([]);
+    expect(ids(await read([repository([], { apps: {} })]))).toEqual([]);
+  });
+
+  it('drops unsafe directories and malformed ids, and sanitizes app fields as for single apps', async () => {
+    const unsafe = ['../web', '.', '..', '/web', 'web/sub', 'web\\sub', '.hidden', 'web\n', 'x'.repeat(201), null];
+    const result = await read([repository([
+      ...unsafe.map((directory) => app('web-app', directory, {})),
+      { ...app('web-app', 'invalid-id', {}), id: { toString: null, valueOf: null } },
+      { ...app('web-app', 'web', { database: 'postgres\u001b[0m' }), description: 'Hello\u001b[0m', processes: { 'worker\n': {}, web: {} } },
+    ])]);
+    expect(ids(result)).toEqual(['monorepo/web']);
+    expect(result.doubles[0]).toMatchObject({ services: {}, processes: ['web'], description: 'Hello[0m' });
+    expect(JSON.stringify(result)).not.toMatch(UNSAFE);
   });
 });
 

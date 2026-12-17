@@ -24,7 +24,11 @@ jobs:
       - uses: actions/checkout@v7
       - id: list
         run: |
-          echo "doubles=$(for manifest in doubles/*/double.json; do basename "$(dirname "$manifest")"; done | sort | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "doubles=$(for manifest in doubles/*/double.json doubles/*/*/double.json; do
+            [ -f "$manifest" ] || continue
+            directory="${manifest#doubles/}"
+            echo "${directory%/double.json}"
+          done | sort | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
   # Only main is judged and only main's catalog.json is written: a manual run
   # dispatched from another branch lists its doubles and stops there.
@@ -49,18 +53,22 @@ jobs:
           DOUBLE: ${{ matrix.double }}
         run: scripts/conformance.sh "$DOUBLE"
       - name: Record the result
+        id: result
         if: always()
         env:
           DOUBLE: ${{ matrix.double }}
           JOB_STATUS: ${{ job.status }}
         run: |
           mkdir -p results
-          if [ "$JOB_STATUS" = "success" ]; then echo green > "results/$DOUBLE"; else echo red > "results/$DOUBLE"; fi
+          # A slash is not allowed in an artifact name; '--' cannot occur in a double id.
+          key="${DOUBLE//\//--}"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if [ "$JOB_STATUS" = "success" ]; then echo green > "results/$key"; else echo red > "results/$key"; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: result-${{ matrix.double }}
-          path: results/${{ matrix.double }}
+          name: result-${{ steps.result.outputs.key }}
+          path: results/
           retention-days: 7
 
   # A red double gets "broken": true in catalog.json on main, a green one
@@ -109,8 +117,9 @@ jobs:
               # A double removed from main since the run started has no flag to set.
               [ -f "doubles/$id/double.json" ] || continue
               # No result file (the job was cancelled or crashed) counts as red.
-              if [ "$(cat "$RESULTS/$id" 2>/dev/null)" != "green" ]; then
-                broken="${broken:+$broken,}$id"
+              if [ "$(cat "$RESULTS/${id//\//--}" 2>/dev/null)" != "green" ]; then
+                # A repository entry is broken when any of its apps is red or missing.
+                broken="${broken:+$broken,}${id%%/*}"
               fi
             done
             scripts/build-catalog --broken "$broken"

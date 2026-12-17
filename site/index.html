@@ -202,7 +202,7 @@ Vera: Deployed is not the same as working. Failed: queue.release.</code></pre></
     <h2 class="label" id="standard"><span class="num">04</span><span>The standard</span><span class="note">any app can implement the report</span></h2>
     <ul class="spec">
       <li><h3>Report</h3><p>What an app serves about itself at <code>/.well-known/deploy-report</code>.</p><div class="links"><a href="https://github.com/deploydoubles/doubles/blob/main/spec/report.md">report.md</a> · <a href="/schema/report-v0.1.json">schema</a></div></li>
-      <li><h3>Manifest</h3><p><code>double.json</code>: what an app needs, and which checks must pass.</p><div class="links"><a href="https://github.com/deploydoubles/doubles/blob/main/spec/manifest.md">manifest.md</a> · <a href="/schema/manifest-v0.1.json">schema</a></div></li>
+      <li><h3>Manifest</h3><p><code>double.json</code>: what an app needs, and which checks must pass. <code>doubles.json</code>: the apps in a repository.</p><div class="links"><a href="https://github.com/deploydoubles/doubles/blob/main/spec/manifest.md">manifest.md</a> · <a href="/schema/manifest-v0.1.json">app schema</a> · <a href="/schema/repository-v0.1.json">repository schema</a></div></li>
       <li><h3>Outside checks</h3><p>What a verifier observes from outside, and its exit codes.</p><div class="links"><a href="https://github.com/deploydoubles/doubles/blob/main/spec/outside-checks.md">outside-checks.md</a></div></li>
       <li><h3>Security</h3><p>The two tiers, the token, and what a report never contains.</p><div class="links"><a href="https://github.com/deploydoubles/doubles/blob/main/spec/security.md">security.md</a></div></li>
     </ul>
@@ -211,7 +211,7 @@ Vera: Deployed is not the same as working. Failed: queue.release.</code></pre></
 
   <section aria-labelledby="doubles">
     <h2 class="label" id="doubles"><span class="num">05</span><span>The doubles</span><span class="note">small apps that exist to be deployed</span></h2>
-    <p class="prose">One per framework and service combination, each implementing the standard exactly, each a plain repository any platform can deploy from. Machine-readable at <a href="/catalog.json">catalog.json</a>.</p>
+    <p class="prose">Reference apps implementing the standard exactly, each in a plain repository any platform can deploy from. A repository can hold several independent apps, each deployed from its own directory. Machine-readable at <a href="/catalog.json">catalog.json</a>.</p>
     <ul class="doubles" id="doubles-list">
       <li><a href="/catalog.json">catalog.json</a></li>
     </ul>

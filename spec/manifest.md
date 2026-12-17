@@ -53,3 +53,21 @@ The field describes what the app needs, like `services`: whoever provisions the 
 ## Example
 
 [`examples/double-laravel-mysql-redis-worker.json`](examples/double-laravel-mysql-redis-worker.json).
+
+## Repositories with more than one app
+
+A double MAY be a repository holding several apps, each in its own top-level directory with its own complete `double.json`. The repository root then carries a repository manifest, `doubles.json`, instead of `double.json` ([schema](schema/repository-v0.1.json)).
+
+| Field | Required | Meaning |
+|---|---|---|
+| `$schema` | no | The repository schema URL, as for `double.json` |
+| `spec_version` | yes | `"0.1"` |
+| `id` | yes | The repository's id, with the same pattern and length limit as a double id |
+| `description` | yes | One sentence |
+| `apps` | yes | An ordered list of at least two unique directory names, each containing a `double.json`; the same path rules and length limit as `persistent_paths`, but a single segment |
+
+Each app is deployed as its own application with its directory as the app root. Paths and commands inside its manifest, including `persistent_paths`, are relative to that directory. Files at the repository root belong to every app: a change to one affects every app; a change confined to one app directory should only need that app redeployed.
+
+**Platforms MUST NOT read `doubles.json` to configure an application.** Like `double.json`, it describes the test; it does not configure the deploy.
+
+Example: [`examples/repository-monorepo-php-node.json`](examples/repository-monorepo-php-node.json).

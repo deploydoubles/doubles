@@ -1,0 +1,7 @@
+{
+  "$schema": "https://deploydoubles.dev/schema/repository-v0.1.json",
+  "spec_version": "0.1",
+  "id": "monorepo-php-node",
+  "description": "Two independent apps in one repository: plain PHP with MySQL and cron, and Next.js with Postgres and an in-process timer.",
+  "apps": ["api", "web"]
+}
