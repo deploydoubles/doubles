@@ -1,0 +1,14 @@
+{
+  "tier": "full",
+  "name": "go-postgres",
+  "double": "go-postgres",
+  "checks": {
+    "database": { "expected": "postgres" },
+    "scheduler": {},
+    "scheduler.release": {},
+    "storage": {},
+    "env": { "required": ["APP_ENV"] }
+  },
+  "store_path": "storage/deploy-report",
+  "storage_marker_path": "storage/app/deploy-report"
+}

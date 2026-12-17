@@ -85,6 +85,20 @@ jobs:
       - run: npm test -- --run
         working-directory: verifier
 
+  go-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.26.x', '1.27.x']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: doubles/go-postgres/go.sum
+      - run: go vet ./... && go test ./... && CGO_ENABLED=0 go build ./cmd/...
+        working-directory: doubles/go-postgres
+
   changed:
     runs-on: ubuntu-latest
     outputs:
@@ -99,6 +113,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          # Includes go-postgres and future doubles without a second registry.
           all=$(for manifest in doubles/*/double.json doubles/*/*/double.json; do
             [ -f "$manifest" ] || continue
             directory="${manifest#doubles/}"

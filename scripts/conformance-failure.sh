@@ -76,6 +76,8 @@ cli="$root/verifier/dist/cli.js"
 [ -f "$cli" ] || { echo "conformance-failure: build the verifier first (cd verifier && npm ci && npm run build)" >&2; exit 64; }
 
 framework="$(jq -r '.framework.name' "$manifest")"
+# A double without a framework is told apart by its runtime, so its failure assertions stay its own.
+[ "$framework" = "none" ] && framework="$(jq -r '.runtime.name' "$manifest")"
 export REVISION="${REVISION:-$(git -C "$root" rev-parse HEAD)}"
 port="${DD_PORT:-8080}"
 export DD_PORT="$port"
@@ -287,13 +289,20 @@ else
       artisan_works migrate --force
       ;;
 
-    next:boot)
+    next:boot | go:boot)
       # Next.js listens before instrumentation's register() finishes; when it throws, every request
       # answers 500 with the hook's error logged (a server that exited would count too). Nothing may
       # succeed, and the log must show why.
       sleep 15
       expect_all_failing
       expect_logged 'Deliberate failure: DOUBLE_FAIL=boot'
+      if [ "$double" = "go-postgres" ]; then
+        if "${compose[@]}" exec -T app bin/migrate; then
+          ok "bin/migrate still exits 0"
+        else
+          fail "bin/migrate failed; boot must affect only the web process"
+        fi
+      fi
       ;;
 
     *:500)
@@ -340,7 +349,7 @@ else
       expect_report
       ;;
 
-    next:slow-boot)
+    next:slow-boot | go:slow-boot)
       # The first request is held until register() returns, then answers 200. A refused connection
       # only means the server is not listening yet: retry, never judge it.
       first="000"
