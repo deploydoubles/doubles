@@ -1,0 +1,62 @@
+# Reference conformance setup; APP_DIR also permits standalone split-repo builds.
+name: ${DD_PROJECT:-dd-go-postgres}
+
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: doubles/go-postgres/docker/Dockerfile
+    args:
+      APP_DIR: doubles/go-postgres
+      REVISION: ${REVISION:-}
+  image: deploydoubles-conformance/go-postgres:${DD_IMAGE_TAG:-local}
+  environment: &environment
+    APP_ENV: production
+    DATABASE_URL: postgresql://double:double@postgres:5432/double?sslmode=disable
+  volumes:
+    - storage:/app/storage
+
+services:
+  app:
+    <<: *app
+    environment:
+      <<: *environment
+      DOUBLE_FAIL:
+    ports:
+      - "${DD_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  scheduler:
+    <<: *app
+    command: ["bin/worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    <<: *app
+    command: ["bin/migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: double
+      POSTGRES_USER: double
+      POSTGRES_PASSWORD: double
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "double", "-d", "double"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  storage:
