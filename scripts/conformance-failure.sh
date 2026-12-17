@@ -3,7 +3,7 @@
 # Starts a double with Docker Compose, makes it fail on purpose and asserts the failure
 # (spec/failure-modes.md).
 #
-#   scripts/conformance-failure.sh <double> <mode> [--other-commit | --without-variable]
+#   scripts/conformance-failure.sh <double|repository-id/app-dir> <mode> [--other-commit | --without-variable]
 #
 #   <mode>              a mode the double lists in failure_modes (double.json)
 #   --other-commit      set DOUBLE_FAIL=<mode>@<another commit> instead, and assert the double stays
@@ -37,7 +37,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 usage() {
-  echo "usage: scripts/conformance-failure.sh <double> <mode> [--other-commit | --without-variable]" >&2
+  echo "usage: scripts/conformance-failure.sh <double|repository-id/app-dir> <mode> [--other-commit | --without-variable]" >&2
   exit 64
 }
 
@@ -57,9 +57,15 @@ while [ $# -gt 0 ]; do
 done
 [ "$other_commit" -eq 0 ] || [ "$without_variable" -eq 0 ] || usage
 
-case "$double" in
-  */* | .* | "") usage ;;
-esac
+if [[ "$double" == */* ]]; then
+  [[ "$double" =~ ^[a-z0-9]+(-[a-z0-9]+)*/[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || usage
+  repository="${double%%/*}"
+  app="${double#*/}"
+  [ -f "$root/doubles/$repository/doubles.json" ] || usage
+  jq -e --arg app "$app" '.apps | index($app) != null' "$root/doubles/$repository/doubles.json" >/dev/null || usage
+else
+  case "$double" in .* | "") usage ;; esac
+fi
 compose_file="$root/doubles/$double/docker-compose.yml"
 manifest="$root/doubles/$double/double.json"
 [ -f "$compose_file" ] && [ -f "$manifest" ] || { echo "conformance-failure: no docker-compose.yml or double.json for double '$double'" >&2; exit 64; }
@@ -75,7 +81,7 @@ framework="$(jq -r '.framework.name' "$manifest")"
 export REVISION="${REVISION:-$(git -C "$root" rev-parse HEAD)}"
 port="${DD_PORT:-8080}"
 export DD_PORT="$port"
-project="${DD_PROJECT:-dd-failure-${double}}"
+project="${DD_PROJECT:-dd-failure-${double//\//-}}"
 export DD_IMAGE_TAG="${DD_IMAGE_TAG:-local}"
 base="http://localhost:$port"
 report_path="/.well-known/deploy-report"

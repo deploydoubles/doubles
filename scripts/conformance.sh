@@ -2,7 +2,7 @@
 #
 # Starts a double with Docker Compose and verifies it from outside.
 #
-#   scripts/conformance.sh <double> [--without <service>]... [--stop <service>]... [--json-out <file>]
+#   scripts/conformance.sh <double|repository-id/app-dir> [--without <service>]... [--stop <service>]... [--json-out <file>]
 #
 #   --without <service>  scale a result *producer* (worker, scheduler) to 0, so it never produces a result
 #   --stop <service>     stop a *dependency* (a database) after startup, then wait 75 s — one check
@@ -24,7 +24,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 usage() {
-  echo "usage: scripts/conformance.sh <double> [--without <service>]... [--stop <service>]... [--json-out <file>]" >&2
+  echo "usage: scripts/conformance.sh <double|repository-id/app-dir> [--without <service>]... [--stop <service>]... [--json-out <file>]" >&2
   exit 64
 }
 
@@ -44,9 +44,15 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$double" in
-  */* | .* | "") usage ;;
-esac
+if [[ "$double" == */* ]]; then
+  [[ "$double" =~ ^[a-z0-9]+(-[a-z0-9]+)*/[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || usage
+  repository="${double%%/*}"
+  app="${double#*/}"
+  [ -f "$root/doubles/$repository/doubles.json" ] || usage
+  jq -e --arg app "$app" '.apps | index($app) != null' "$root/doubles/$repository/doubles.json" >/dev/null || usage
+else
+  case "$double" in .* | "") usage ;; esac
+fi
 compose_file="$root/doubles/$double/docker-compose.yml"
 [ -f "$compose_file" ] || { echo "conformance: no docker-compose.yml for double '$double'" >&2; exit 64; }
 
@@ -56,7 +62,7 @@ cli="$root/verifier/dist/cli.js"
 export REVISION="${REVISION:-$(git -C "$root" rev-parse HEAD)}"
 port="${DD_PORT:-8080}"
 export DD_PORT="$port"
-project="${DD_PROJECT:-dd-conformance-${double}}"
+project="${DD_PROJECT:-dd-conformance-${double//\//-}}"
 export DD_IMAGE_TAG="${DD_IMAGE_TAG:-local}"
 
 compose=(docker compose --project-name "$project" --file "$compose_file")

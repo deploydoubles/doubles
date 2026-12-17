@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// Generates catalog.json from every doubles/<id>/double.json. Never edit
+// Generates catalog.json from doubles/<id>/{double,doubles}.json. Never edit
 // catalog.json by hand: this script is its only writer.
 //
 //   scripts/build-catalog                  regenerate; keep each double's current "broken" flag
@@ -9,6 +9,7 @@
 //
 // Each entry is the double's manifest (without "$schema"), its read-only
 // repository URL and the "broken" flag the nightly conformance run sets.
+// Repository entries embed their app manifests (without "$schema"), with a directory per app.
 
 'use strict';
 
@@ -42,7 +43,7 @@ const wasBroken = new Set((current.doubles || []).filter((d) => d.broken === tru
 
 const ids = fs
   .readdirSync(path.join(root, 'doubles'), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, 'doubles', entry.name, 'double.json')))
+  .filter((entry) => entry.isDirectory() && ['double.json', 'doubles.json'].some((file) => fs.existsSync(path.join(root, 'doubles', entry.name, file))))
   .map((entry) => entry.name)
   .sort();
 
@@ -56,10 +57,29 @@ if (broken !== null) {
 }
 
 const doubles = ids.map((id) => {
-  const { $schema, ...manifest } = readJson(path.join(root, 'doubles', id, 'double.json'));
-  if (manifest.id !== id) {
-    process.stderr.write(`build-catalog: doubles/${id}/double.json has id "${manifest.id}"\n`);
+  const directory = path.join(root, 'doubles', id);
+  const repository = fs.existsSync(path.join(directory, 'doubles.json'));
+  if (repository && fs.existsSync(path.join(directory, 'double.json'))) {
+    process.stderr.write(`build-catalog: doubles/${id} has both double.json and doubles.json\n`);
     process.exit(1);
+  }
+  const file = repository ? 'doubles.json' : 'double.json';
+  const { $schema, ...manifest } = readJson(path.join(directory, file));
+  if (manifest.id !== id) {
+    process.stderr.write(`build-catalog: doubles/${id}/${file} has id "${manifest.id}"\n`);
+    process.exit(1);
+  }
+  if (repository) {
+    if (!Array.isArray(manifest.apps) || manifest.apps.length < 2 || new Set(manifest.apps).size !== manifest.apps.length) {
+      throw new Error(`build-catalog: doubles/${id}/doubles.json must list at least two unique app directories`);
+    }
+    manifest.apps = manifest.apps.map((app) => {
+      if (typeof app !== 'string' || app.length > 200 || !/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(app)) {
+        throw new Error(`build-catalog: doubles/${id}/doubles.json has an invalid app directory`);
+      }
+      const { $schema, ...appManifest } = readJson(path.join(directory, app, 'double.json'));
+      return { ...appManifest, directory: app };
+    });
   }
   return {
     ...manifest,

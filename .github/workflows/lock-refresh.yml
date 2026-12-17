@@ -29,7 +29,7 @@ jobs:
           node-version: 24
       - name: Refresh lockfiles
         run: |
-          for dir in doubles/*/; do
+          for dir in doubles/*/ doubles/*/*/; do
             if [ -f "$dir/composer.json" ] && jq -e '.require["deploydoubles/checks-php"]' "$dir/composer.json" >/dev/null; then
               (cd "$dir" && composer update deploydoubles/checks-php --no-install --no-scripts --no-interaction --no-progress)
             fi
