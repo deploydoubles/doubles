@@ -31,7 +31,7 @@ type Config struct {
 func Load(root string) Config {
 	c := Config{Checks: map[string]Declaration{
 		"database": {Expected: "postgres"}, "scheduler": {}, "scheduler.release": {},
-		"storage": {}, "env": {Required: []string{"APP_ENV"}},
+		"storage": {}, "env": {},
 	}}
 	if b, err := os.ReadFile(filepath.Join(root, "deploy-report.config.json")); err == nil {
 		var file Config
