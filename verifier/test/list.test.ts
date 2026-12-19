@@ -36,7 +36,7 @@ describe('list', () => {
 
   it('reads the catalog this repository generates', async () => {
     expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['postgres', 'worker'] }))).toEqual(['symfony-postgres-worker']);
-    expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['mysql'] }))).toEqual(['laravel-mysql-redis-worker', 'monorepo-php-node/api', 'php-mysql']);
+    expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['mysql'] }))).toEqual(['go-mysql', 'laravel-mysql-redis-worker', 'monorepo-php-node/api', 'php-mysql']);
     expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['next'] }))).toEqual(['monorepo-php-node/web', 'nextjs-postgres']);
     expect(ids(await listDoubles({ catalog: REPO_CATALOG, needs: ['mysql', 'node'] }))).toEqual([]);
   });

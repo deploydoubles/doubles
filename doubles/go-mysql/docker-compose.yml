@@ -1,0 +1,63 @@
+# Reference conformance setup; APP_DIR also permits standalone split-repo builds.
+name: ${DD_PROJECT:-dd-go-mysql}
+
+x-app: &app
+  build:
+    context: ../..
+    dockerfile: doubles/go-mysql/docker/Dockerfile
+    args:
+      APP_DIR: doubles/go-mysql
+      REVISION: ${REVISION:-}
+  image: deploydoubles-conformance/go-mysql:${DD_IMAGE_TAG:-local}
+  environment: &environment
+    APP_ENV: production
+    DATABASE_URL: double:double@tcp(mysql:3306)/double?parseTime=true
+  volumes:
+    - storage:/app/storage
+
+services:
+  app:
+    <<: *app
+    environment:
+      <<: *environment
+      DOUBLE_FAIL:
+    ports:
+      - "${DD_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  scheduler:
+    <<: *app
+    command: ["bin/worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    <<: *app
+    command: ["bin/migrate"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: double
+      MYSQL_USER: double
+      MYSQL_PASSWORD: double
+      MYSQL_ROOT_PASSWORD: double-root
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "double", "-pdouble", "--silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  storage:
