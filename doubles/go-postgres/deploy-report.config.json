@@ -7,7 +7,7 @@
     "scheduler": {},
     "scheduler.release": {},
     "storage": {},
-    "env": { "required": ["APP_ENV"] }
+    "env": { "required": [] }
   },
   "store_path": "storage/deploy-report",
   "storage_marker_path": "storage/app/deploy-report"

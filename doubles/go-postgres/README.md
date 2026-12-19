@@ -13,7 +13,7 @@ Everything is declared in [`double.json`](double.json):
 | Runtime | Go 1.26+; standard library and pgx, no cgo |
 | Services | Postgres |
 | Processes | web: `bin/api` (listens on `$PORT`, default 8080); scheduler: `bin/worker` |
-| Environment | `APP_ENV`; database URL (`DATABASE_URL`) or discrete variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`; also `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) |
+| Environment | Database URL (`DATABASE_URL`) or discrete variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`; also `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) |
 | Build | `go build -o bin/api ./cmd/api`, `go build -o bin/worker ./cmd/worker`, `go build -o bin/migrate ./cmd/migrate` |
 | Release | `bin/migrate` (idempotent, versioned migrations embedded in the binary) |
 

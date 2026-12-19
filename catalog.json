@@ -25,9 +25,7 @@
         }
       },
       "env": {
-        "required": [
-          "APP_ENV"
-        ]
+        "required": []
       },
       "build": [
         "go build -o bin/api ./cmd/api",
