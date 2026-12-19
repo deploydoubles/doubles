@@ -1,0 +1,14 @@
+{
+  "tier": "full",
+  "name": "go-mysql",
+  "double": "go-mysql",
+  "checks": {
+    "database": { "expected": "mysql" },
+    "scheduler": {},
+    "scheduler.release": {},
+    "storage": {},
+    "env": { "required": [] }
+  },
+  "store_path": "storage/deploy-report",
+  "storage_marker_path": "storage/app/deploy-report"
+}

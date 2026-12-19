@@ -9,6 +9,7 @@ Reference apps that implement the [deploy report](../spec/report.md). Each lives
 | [`php-mysql`](php-mysql/) | Plain PHP (no framework), MySQL, a cron job |
 | [`nextjs-postgres`](nextjs-postgres/) | Next.js (App Router), Postgres, checks on an in-process timer |
 | [`go-postgres`](go-postgres/) | Go (no framework), Postgres, embedded migrations and a separate scheduler program |
+| [`go-mysql`](go-mysql/) | Go (no framework), MySQL, embedded migrations and a separate scheduler program |
 | [`monorepo-php-node`](monorepo-php-node/) | Two independent apps: `api/` (plain PHP, MySQL, cron) and `web/` (Next.js, Postgres, in-process timer) |
 
 After adding or changing a double, run `scripts/build-catalog` and commit `catalog.json`.

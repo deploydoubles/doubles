@@ -296,7 +296,7 @@ else
       sleep 15
       expect_all_failing
       expect_logged 'Deliberate failure: DOUBLE_FAIL=boot'
-      if [ "$double" = "go-postgres" ]; then
+      if [ "$double" = "go-postgres" ] || [ "$double" = "go-mysql" ]; then
         if "${compose[@]}" exec -T app bin/migrate; then
           ok "bin/migrate still exits 0"
         else
