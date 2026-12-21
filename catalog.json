@@ -526,6 +526,81 @@
     },
     {
       "spec_version": "0.1",
+      "id": "rust-postgres",
+      "description": "Rust with Axum, Postgres, embedded migrations and a separate scheduler program.",
+      "framework": {
+        "name": "axum",
+        "version": "^0.8"
+      },
+      "runtime": {
+        "name": "rust",
+        "version": ">=1.94"
+      },
+      "services": {
+        "database": "postgres"
+      },
+      "processes": {
+        "web": {
+          "command": "target/release/rust-postgres"
+        },
+        "scheduler": {
+          "command": "target/release/worker"
+        }
+      },
+      "env": {
+        "required": []
+      },
+      "build": [
+        "cargo build --release --locked"
+      ],
+      "release": [
+        "target/release/migrate"
+      ],
+      "persistent_paths": [
+        "storage"
+      ],
+      "expects": {
+        "inside": [
+          "database",
+          "scheduler",
+          "scheduler.release",
+          "storage",
+          "env"
+        ],
+        "outside": [
+          "reachability",
+          "tls",
+          "https_redirect",
+          "release",
+          "run_id",
+          "downtime",
+          "rollback",
+          "persistence",
+          "detection"
+        ]
+      },
+      "failure_modes": [
+        {
+          "id": "boot",
+          "stage": "start",
+          "expect": "rejected"
+        },
+        {
+          "id": "500",
+          "stage": "request",
+          "expect": "rejected"
+        },
+        {
+          "id": "slow-boot",
+          "stage": "start",
+          "expect": "accepted"
+        }
+      ],
+      "repository": "https://github.com/deploydoubles/rust-postgres",
+      "broken": false
+    },
+    {
+      "spec_version": "0.1",
       "id": "symfony-postgres-worker",
       "description": "Symfony with Postgres, a Messenger worker on the Doctrine transport, and a console command run every minute by cron.",
       "framework": {
