@@ -289,7 +289,7 @@ else
       artisan_works migrate --force
       ;;
 
-    next:boot | go:boot)
+    next:boot | go:boot | axum:boot)
       # Next.js listens before instrumentation's register() finishes; when it throws, every request
       # answers 500 with the hook's error logged (a server that exited would count too). Nothing may
       # succeed, and the log must show why.
@@ -301,6 +301,13 @@ else
           ok "bin/migrate still exits 0"
         else
           fail "bin/migrate failed; boot must affect only the web process"
+        fi
+      fi
+      if [ "$double" = "rust-postgres" ]; then
+        if "${compose[@]}" exec -T app target/release/migrate; then
+          ok "target/release/migrate still exits 0"
+        else
+          fail "target/release/migrate failed; boot must affect only the web process"
         fi
       fi
       ;;
@@ -349,7 +356,7 @@ else
       expect_report
       ;;
 
-    next:slow-boot | go:slow-boot)
+    next:slow-boot | go:slow-boot | axum:slow-boot)
       # The first request is held until register() returns, then answers 200. A refused connection
       # only means the server is not listening yet: retry, never judge it.
       first="000"

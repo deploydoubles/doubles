@@ -113,6 +113,24 @@ jobs:
       - run: go vet ./... && go test ./... && CGO_ENABLED=0 go build ./cmd/...
         working-directory: doubles/go-mysql
 
+  rust-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rust: ['1.94.0', 'stable']
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: rustup toolchain install "${{ matrix.rust }}" --profile minimal --component rustfmt --component clippy
+      - run: cargo +${{ matrix.rust }} fmt --check
+        working-directory: doubles/rust-postgres
+      - run: cargo +${{ matrix.rust }} clippy --locked --all-targets -- -D warnings
+        working-directory: doubles/rust-postgres
+      - run: cargo +${{ matrix.rust }} test --locked
+        working-directory: doubles/rust-postgres
+      - run: cargo +${{ matrix.rust }} build --release --locked --bins
+        working-directory: doubles/rust-postgres
+
   changed:
     runs-on: ubuntu-latest
     outputs:
@@ -127,7 +145,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Includes go-postgres, go-mysql and future doubles without a second registry.
+          # Includes go-postgres, go-mysql, rust-postgres and future doubles without a second registry.
           all=$(for manifest in doubles/*/double.json doubles/*/*/double.json; do
             [ -f "$manifest" ] || continue
             directory="${manifest#doubles/}"

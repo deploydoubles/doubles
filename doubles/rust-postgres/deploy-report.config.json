@@ -1,0 +1,14 @@
+{
+  "tier": "full",
+  "name": "rust-postgres",
+  "double": "rust-postgres",
+  "checks": {
+    "database": { "expected": "postgres" },
+    "scheduler": {},
+    "scheduler.release": {},
+    "storage": {},
+    "env": { "required": [] }
+  },
+  "store_path": "storage/deploy-report",
+  "storage_marker_path": "storage/app/deploy-report"
+}
