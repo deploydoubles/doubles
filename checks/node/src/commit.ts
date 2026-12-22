@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { env as readEnv } from './environment.js';
 
 /** Platform variables, in the order checks-php reads them. */
@@ -11,6 +11,9 @@ const SHA = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
  * Resolves the commit the running code was built from, without configuration
  * and without a git binary: 1. platform variables, 2. a REVISION file,
  * 3. the .git directory read as files. Same order as checks-php.
+ *
+ * An app in a subfolder of its repository has no .git of its own, so the nearest
+ * folder above it that has one counts, as it does for git.
  */
 export function resolveCommit(basePath: string, env: (name: string) => string | null = readEnv): string | null {
   for (const name of COMMIT_ENV_VARS) {
@@ -21,13 +24,16 @@ export function resolveCommit(basePath: string, env: (name: string) => string | 
 }
 
 function fromGitDirectory(basePath: string): string | null {
-  let gitDir = join(basePath, '.git');
+  const root = repositoryRoot(basePath);
+  if (root === null) return null;
+
+  let gitDir = join(root, '.git');
   if (isFile(gitDir)) {
     // A .git file (worktree or submodule) points at the real directory.
     const pointer = readText(gitDir);
     if (!pointer || !pointer.startsWith('gitdir:')) return null;
     const target = pointer.slice('gitdir:'.length).trim();
-    gitDir = isAbsolute(target) ? target : join(basePath, target);
+    gitDir = isAbsolute(target) ? target : join(root, target);
   }
 
   const head = readText(join(gitDir, 'HEAD'));
@@ -48,6 +54,23 @@ function fromGitDirectory(basePath: string): string | null {
     if (name === ref) return normalise(sha ?? null);
   }
   return null;
+}
+
+/** The app's folder, or the nearest folder above it, that holds a repository. */
+function repositoryRoot(basePath: string): string | null {
+  let dir: string;
+  try {
+    // Resolved first: the folders above a symlink are not the ones above its target.
+    dir = realpathSync(basePath);
+  } catch {
+    return null;
+  }
+  for (;;) {
+    if (isFile(join(dir, '.git/HEAD')) || isFile(join(dir, '.git'))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
 }
 
 function isFile(path: string): boolean {

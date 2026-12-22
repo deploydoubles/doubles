@@ -122,6 +122,10 @@ Inference reads your database, cache and queue configuration. A committed declar
 - It never contains exception text, hostnames, IP addresses, usernames, paths, connection strings or environment values. Errors are mapped to fixed codes by type and SQLSTATE; exception messages are never read.
 - A request only reads stored results. It never runs a check, dispatches a job or touches your database or cache.
 
+## Which commit is running
+
+The commit is read from platform variables, then a `REVISION` file in the app root, then `.git`. An app in a subfolder of its repository uses the `.git` of the nearest folder above it. If you set `open_basedir`, it must include that folder; otherwise the report has no commit.
+
 ## Known limitations
 
 - Laravel's `schedule:run` reads the cache before it runs anything. When the cache server is down, the scheduler cannot run, so the report shows `scheduler: fail` rather than `cache: fail`.
