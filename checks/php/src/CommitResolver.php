@@ -11,6 +11,9 @@ use Closure;
  * and without a git binary:
  *
  *   1. platform variables, 2. a REVISION file, 3. the .git directory read as files.
+ *
+ * An app in a subfolder of its repository has no .git of its own, so the nearest
+ * folder above it that has one counts, as it does for git.
  */
 final class CommitResolver
 {
@@ -52,7 +55,11 @@ final class CommitResolver
 
     private function fromGitDirectory(): ?string
     {
-        $gitDir = $this->basePath.'/.git';
+        $root = $this->repositoryRoot();
+        if ($root === null) {
+            return null;
+        }
+        $gitDir = $root.'/.git';
 
         if (is_file($gitDir)) {
             // A .git file (worktree or submodule) points at the real directory.
@@ -61,7 +68,7 @@ final class CommitResolver
                 return null;
             }
             $target = trim(substr($pointer, strlen('gitdir:')));
-            $gitDir = str_starts_with($target, '/') ? $target : $this->basePath.'/'.$target;
+            $gitDir = str_starts_with($target, '/') ? $target : $root.'/'.$target;
         }
 
         if (! is_dir($gitDir)) {
@@ -103,6 +110,35 @@ final class CommitResolver
         }
 
         return null;
+    }
+
+    /** The app's folder, or the nearest folder above it, that holds a repository. */
+    private function repositoryRoot(): ?string
+    {
+        // The app's own folder is read through any symlink, so a release switch shows at once.
+        if (self::holdsRepository($this->basePath)) {
+            return $this->basePath;
+        }
+
+        // The folders above a symlink are not the ones above its target, so resolve it first.
+        // PHP remembers resolved paths for minutes, which would name the previous release.
+        clearstatcache(true);
+        $dir = realpath($this->basePath);
+
+        while ($dir !== false && dirname($dir) !== $dir) {
+            $dir = dirname($dir);
+            if (self::holdsRepository($dir)) {
+                return $dir;
+            }
+        }
+
+        return null;
+    }
+
+    /** Silenced: open_basedir may forbid the folders above the app, and warns about each one. */
+    private static function holdsRepository(string $dir): bool
+    {
+        return @is_file($dir.'/.git/HEAD') || @is_file($dir.'/.git');
     }
 
     private function readFile(string $path): ?string

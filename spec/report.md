@@ -95,7 +95,7 @@ An application reports only the checks it declares. A check it does not declare 
 
 1. A platform variable naming the deployed commit: `RAILWAY_GIT_COMMIT_SHA`, `RENDER_GIT_COMMIT`, `VERCEL_GIT_COMMIT_SHA`, `SOURCE_VERSION`, `DEPLOY_COMMIT`.
 2. A `REVISION` file at the application root (the Capistrano convention).
-3. The application's `.git` directory, read as files: `HEAD`, one `ref:` indirection, then the loose ref or `packed-refs`. Implementations MUST NOT run a `git` binary.
+3. The application's `.git` directory, read as files: `HEAD`, one `ref:` indirection, then the loose ref or `packed-refs`. When the application is in a subfolder of its repository, implementations SHOULD use the nearest folder above it that holds a repository, as git does. An application that is not part of that repository needs a platform variable or a `REVISION` file. Implementations MUST NOT run a `git` binary.
 
 A value that is not 40 or 64 hexadecimal characters MUST be treated as unresolved.
 

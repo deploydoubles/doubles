@@ -67,7 +67,7 @@ Commit `deploy-report.config.json` in the app root:
 | `storage_marker_path` | `storage/app/deploy-report` | Where the storage check writes its marker |
 | `name`, `double` | none | Shown in the full tier |
 
-`DEPLOY_REPORT_TOKEN` (≥ 32 characters, sent as `Authorization: Bearer <token>`) unlocks the full tier; `DEPLOY_RUN_ID` lets the verifier's `Deploy-Run-Id` header be matched. The commit is read from platform variables, then a `REVISION` file, then `.git` — the same order as `deploydoubles/checks-php`.
+`DEPLOY_REPORT_TOKEN` (≥ 32 characters, sent as `Authorization: Bearer <token>`) unlocks the full tier; `DEPLOY_RUN_ID` lets the verifier's `Deploy-Run-Id` header be matched. The commit is read from platform variables, then a `REVISION` file, then `.git` — the same order as `deploydoubles/checks-php`. An app in a subfolder of its repository uses the `.git` of the nearest folder above it.
 
 ## What it checks
 

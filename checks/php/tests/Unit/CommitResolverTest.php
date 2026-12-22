@@ -64,6 +64,90 @@ it('follows a .git file pointing at the real git directory', function () {
     expect((new CommitResolver($dir, noEnv()))->resolve())->toBe(str_repeat('9', 40));
 });
 
+it('uses the nearest .git above an app in a subfolder', function () {
+    $repo = tempDir();
+    $app = $repo.'/apps/api';
+    mkdir($repo.'/.git/refs/heads', 0777, true);
+    mkdir($app, 0777, true);
+    file_put_contents($repo.'/.git/HEAD', "ref: refs/heads/main\n");
+    file_put_contents($repo.'/.git/refs/heads/main', str_repeat('a', 40)."\n");
+    expect((new CommitResolver($app, noEnv()))->resolve())->toBe(str_repeat('a', 40));
+
+    mkdir($repo.'/apps/.git');
+    file_put_contents($repo.'/apps/.git/HEAD', str_repeat('b', 40));
+    expect((new CommitResolver($app, noEnv()))->resolve())->toBe(str_repeat('b', 40));
+
+    file_put_contents($app.'/REVISION', str_repeat('c', 40));
+    expect((new CommitResolver($app, noEnv()))->resolve())->toBe(str_repeat('c', 40));
+});
+
+it('reads a relative .git file from the folder that has it', function () {
+    $repo = tempDir();
+    mkdir($repo.'/real');
+    mkdir($repo.'/api');
+    file_put_contents($repo.'/real/HEAD', str_repeat('d', 40));
+    file_put_contents($repo.'/.git', "gitdir: real\n");
+
+    expect((new CommitResolver($repo.'/api', noEnv()))->resolve())->toBe(str_repeat('d', 40));
+});
+
+it('looks above the target of a symlink, not above the symlink', function () {
+    $release = tempDir();
+    $elsewhere = tempDir();
+    mkdir($release.'/.git');
+    mkdir($release.'/api');
+    file_put_contents($release.'/.git/HEAD', str_repeat('e', 40));
+    symlink($release.'/api', $elsewhere.'/current');
+
+    expect((new CommitResolver($elsewhere.'/current', noEnv()))->resolve())->toBe(str_repeat('e', 40));
+});
+
+it('names the new release right after the current symlink moves', function () {
+    $deploy = tempDir();
+    foreach (['one' => 'a', 'two' => 'b'] as $release => $char) {
+        mkdir($deploy.'/'.$release.'/.git', 0777, true);
+        mkdir($deploy.'/'.$release.'/api');
+        file_put_contents($deploy.'/'.$release.'/.git/HEAD', str_repeat($char, 40));
+    }
+    // Moved by another process, as a deploy does: PHP's own unlink() would clear its path cache.
+    $point = static fn (string $release) => exec('ln -sfn '.escapeshellarg($deploy.'/'.$release).' '.escapeshellarg($deploy.'/current'));
+    $resolve = static fn (string $path): ?string => (new CommitResolver($deploy.'/current'.$path, noEnv()))->resolve();
+
+    $point('one');
+    expect($resolve(''))->toBe(str_repeat('a', 40))
+        ->and($resolve('/api'))->toBe(str_repeat('a', 40));
+
+    $point('two');
+    expect($resolve('/api'))->toBe(str_repeat('b', 40))
+        ->and($resolve(''))->toBe(str_repeat('b', 40));
+});
+
+it('looks past an empty .git folder', function () {
+    $repo = tempDir();
+    mkdir($repo.'/.git');
+    mkdir($repo.'/api/.git', 0777, true);
+    file_put_contents($repo.'/.git/HEAD', str_repeat('a', 40));
+
+    expect((new CommitResolver($repo.'/api', noEnv()))->resolve())->toBe(str_repeat('a', 40));
+});
+
+it('stays silent when open_basedir forbids the folders above the app', function () {
+    $app = (string) realpath(tempDir());
+    $src = (string) realpath(__DIR__.'/../../src');
+    $code = 'require '.var_export($src.'/CommitResolver.php', true).';'
+        .'var_dump((new DeployDoubles\\Checks\\CommitResolver('.var_export($app, true).', static fn (string $n): ?string => null))->resolve());';
+
+    exec(sprintf(
+        '%s -d open_basedir=%s -d display_errors=1 -d error_reporting=-1 -r %s 2>&1',
+        escapeshellarg(PHP_BINARY),
+        escapeshellarg($app.':'.$src),
+        escapeshellarg($code),
+    ), $output, $status);
+
+    expect($status)->toBe(0)
+        ->and($output)->toBe(['NULL']);
+});
+
 it('treats anything that is not a full hex sha as unresolved', function () {
     $dir = tempDir();
     file_put_contents($dir.'/REVISION', 'v1.2.3 deployed by someone@host');
