@@ -251,7 +251,7 @@
         }
       ],
       "repository": "https://github.com/deploydoubles/laravel-mysql-redis-worker",
-      "broken": false
+      "broken": true
     },
     {
       "spec_version": "0.1",
